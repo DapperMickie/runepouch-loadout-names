@@ -98,8 +98,6 @@ class RunepouchLoadoutCompactManager
 	private final Map<String, Widget> ownedWidgets = new HashMap<>();
 	// Vanilla widgets we've hidden (not created) — restoreNativeLayout() un-hides only these.
 	private final Set<Widget> hiddenVanillaWidgets = new HashSet<>();
-	// First-seen (un-hovered) geometry of the Load button's decorations, which vanilla grows on hover and never shrinks back.
-	private final Map<String, int[]> loadButtonChildGeometry = new HashMap<>();
 	private final Map<Integer, Widget> runeIconOriginals = new HashMap<>();
 	private int originalScrollHeight = -1;
 	private boolean gridApplied;
@@ -227,7 +225,7 @@ class RunepouchLoadoutCompactManager
 		backdrop.revalidate();
 	}
 
-	// Per-tick correction for vanilla re-showing rune icons / enlarging the Load button on hover.
+	// Vanilla can re-show its rune icons while the grid is open.
 	void suppressVanillaInterference()
 	{
 		if (!gridApplied)
@@ -257,15 +255,6 @@ class RunepouchLoadoutCompactManager
 					hiddenVanillaWidgets.add(child);
 					child.revalidate();
 				}
-			}
-		}
-
-		for (int widgetId : LOAD_WIDGET_IDS)
-		{
-			Widget loadWidget = client.getWidget(widgetId);
-			if (loadWidget != null)
-			{
-				pinLoadButtonChildren(loadWidget);
 			}
 		}
 	}
@@ -369,7 +358,6 @@ class RunepouchLoadoutCompactManager
 		originalGeometry.clear();
 		ownedWidgets.clear();
 		hiddenVanillaWidgets.clear();
-		loadButtonChildGeometry.clear();
 		runeIconOriginals.clear();
 		gridApplied = false;
 	}
@@ -540,6 +528,7 @@ class RunepouchLoadoutCompactManager
 		int buttonX = row1X;
 		int buttonY = row1Top();
 
+		// Only position the button. Hover rebuilds its frame with different anchors and size modes.
 		cacheOriginalGeometry(loadWidget);
 		loadWidget.setXPositionMode(WidgetPositionMode.ABSOLUTE_LEFT);
 		loadWidget.setYPositionMode(WidgetPositionMode.ABSOLUTE_TOP);
@@ -550,7 +539,6 @@ class RunepouchLoadoutCompactManager
 		loadWidget.setOriginalWidth(RunepouchLoadoutCompactConst.LOAD_BUTTON_WIDTH);
 		loadWidget.setOriginalHeight(RunepouchLoadoutCompactConst.LOAD_BUTTON_HEIGHT);
 		loadWidget.revalidate();
-		pinLoadButtonChildren(loadWidget);
 
 		// Not touching this button's own mouse listeners: Widget has no getter for them, so overwriting is a one-way door.
 
@@ -595,39 +583,6 @@ class RunepouchLoadoutCompactManager
 		arrow.setHasListener(false);
 		arrow.setHidden(false);
 		arrow.revalidate();
-	}
-
-	private void pinLoadButtonChildren(Widget loadWidget)
-	{
-		Widget[] children = loadWidget.getDynamicChildren();
-		if (children == null)
-		{
-			return;
-		}
-
-		for (int i = 0; i < children.length; i++)
-		{
-			Widget child = children[i];
-			String key = loadWidget.getId() + ":" + i;
-			int[] original = loadButtonChildGeometry.computeIfAbsent(key, k -> new int[]{
-				child.getOriginalWidth(),
-				child.getOriginalHeight(),
-				child.getOriginalX(),
-				child.getOriginalY(),
-			});
-
-			if (child.getOriginalWidth() == original[0] && child.getOriginalHeight() == original[1]
-				&& child.getOriginalX() == original[2] && child.getOriginalY() == original[3])
-			{
-				continue;
-			}
-
-			child.setOriginalWidth(original[0]);
-			child.setOriginalHeight(original[1]);
-			child.setOriginalX(original[2]);
-			child.setOriginalY(original[3]);
-			child.revalidate();
-		}
 	}
 
 	private void applyIconSlot(Widget parent, String tag, int x, int y, int size, int spriteId, boolean isSet, int slotIndex, int layer)
