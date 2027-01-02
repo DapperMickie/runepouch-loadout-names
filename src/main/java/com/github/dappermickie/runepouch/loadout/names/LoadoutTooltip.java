@@ -16,6 +16,9 @@ import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 class LoadoutTooltip implements LayoutableRenderableEntity
 {
 	static final Color NAME_COLOR = new Color(0xFF981F);
+	/** Dark and solid enough to read the name over bank buttons and chat. */
+	private static final float SHADE = 0.6f;
+	private static final int MIN_ALPHA = 235;
 	private static final int PADDING = 4;
 	private static final int GAP = 4;
 
@@ -67,7 +70,10 @@ class LoadoutTooltip implements LayoutableRenderableEntity
 		int gap = icons.isEmpty() ? 0 : GAP;
 		bounds.setSize(Math.max(nameWidth, iconsWidth) + 2 * PADDING,
 			nameHeight + gap + iconsHeight + 2 * PADDING);
-		new BackgroundComponent(background, bounds, true).render(graphics);
+		graphics.setColor(new Color((int) (background.getRed() * SHADE), (int) (background.getGreen() * SHADE),
+			(int) (background.getBlue() * SHADE), Math.max(background.getAlpha(), MIN_ALPHA)));
+		graphics.fill(bounds);
+		new BackgroundComponent(background, bounds, false).render(graphics);
 
 		int top = bounds.y + PADDING;
 		int nameX = bounds.x + (bounds.width - nameWidth) / 2;

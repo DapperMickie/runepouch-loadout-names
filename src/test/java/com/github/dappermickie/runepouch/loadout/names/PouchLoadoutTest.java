@@ -29,6 +29,7 @@ import net.runelite.client.game.SpriteManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.components.ComponentConstants;
 import net.runelite.client.ui.overlay.tooltip.Tooltip;
 import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 import org.junit.Before;
@@ -384,6 +385,33 @@ public class PouchLoadoutTest
 			assertEquals(new Rectangle(0, 0, 150, 70), graphics.getClipBounds());
 			graphics.dispose();
 		}
+	}
+
+	@Test
+	public void boxIsDarkOverAnything()
+	{
+		Color runeLite = ComponentConstants.STANDARD_BACKGROUND_COLOR;
+		Color onBlack = boxColor(Color.BLACK, runeLite);
+		Color onWhite = boxColor(Color.WHITE, runeLite);
+		// Hardly anything behind the box shows through, and it keeps RuneLite's brown tint.
+		assertTrue(onWhite.getRed() - onBlack.getRed() <= 25);
+		assertTrue(onWhite.getRed() < runeLite.getRed());
+		assertTrue(onBlack.getRed() > onBlack.getGreen() && onBlack.getGreen() > onBlack.getBlue());
+		// A more solid colour chosen in RuneLite is not made see-through.
+		Color solid = new Color(runeLite.getRGB() & 0xFFFFFF);
+		assertEquals(boxColor(Color.BLACK, solid), boxColor(Color.WHITE, solid));
+	}
+
+	private static Color boxColor(Color behind, Color background)
+	{
+		BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = image.createGraphics();
+		graphics.setColor(behind);
+		graphics.fillRect(0, 0, 200, 80);
+		new LoadoutTooltip("Ice", Collections.emptyList(), background).render(graphics);
+		graphics.dispose();
+		// Just inside the border, clear of the name.
+		return new Color(image.getRGB(2, 2));
 	}
 
 	@Test
