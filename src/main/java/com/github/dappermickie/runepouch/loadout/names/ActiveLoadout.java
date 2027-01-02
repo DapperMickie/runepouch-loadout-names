@@ -1,6 +1,8 @@
 package com.github.dappermickie.runepouch.loadout.names;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
@@ -13,6 +15,8 @@ import static net.runelite.api.gameval.VarbitID.*;
 class ActiveLoadout
 {
 	static final String KEY = "activeLoadout";
+	// The server can answer a Load after one or more game ticks have passed.
+	static final int PENDING_TICKS = 5;
 	private static final int[] TYPES = {RUNE_POUCH_TYPE_1, RUNE_POUCH_TYPE_2, RUNE_POUCH_TYPE_3, RUNE_POUCH_TYPE_4};
 	private static final int[] QUANTITIES = {RUNE_POUCH_QUANTITY_1, RUNE_POUCH_QUANTITY_2, RUNE_POUCH_QUANTITY_3, RUNE_POUCH_QUANTITY_4};
 	// A, E and I store the high bits for their first two runes separately.
@@ -32,8 +36,8 @@ class ActiveLoadout
 	private final Client client;
 	private final ConfigManager config;
 	private final int[] active = new int[5];
-	private int pendingView;
-	private int pendingSlot;
+	// Recent Load clicks, newest first.
+	private final Deque<PendingLoad> pending = new ArrayDeque<>();
 
 	@Inject
 	ActiveLoadout(Client client, ConfigManager config)
@@ -44,14 +48,13 @@ class ActiveLoadout
 
 	void reset()
 	{
-		pendingSlot = 0;
+		pending.clear();
 		Arrays.fill(active, 0);
 	}
 
 	void load(int view, int slot)
 	{
-		pendingView = view;
-		pendingSlot = slot;
+		pending.addFirst(new PendingLoad(view, slot));
 	}
 
 	int slot(int view)
@@ -65,9 +68,10 @@ class ActiveLoadout
 		{
 			Integer saved = config.getRSProfileConfiguration(RUNEPOUCH_LOADOUT_CONFIG_GROUP, KEY + view, Integer.class);
 			int slot = saved == null ? 0 : saved;
-			if (pendingSlot != 0 && pendingView == view && matches(view, pendingSlot))
+			int loaded = pendingMatch(view);
+			if (loaded != 0)
 			{
-				slot = pendingSlot;
+				slot = loaded;
 				if (saved == null || slot != saved)
 				{
 					config.setRSProfileConfiguration(RUNEPOUCH_LOADOUT_CONFIG_GROUP, KEY + view, slot);
@@ -80,7 +84,20 @@ class ActiveLoadout
 			}
 			active[view] = slot;
 		}
-		pendingSlot = 0;
+		// Keep matched clicks too: the runes may have matched before the server answered.
+		pending.removeIf(load -> --load.ticksLeft == 0);
+	}
+
+	private int pendingMatch(int view)
+	{
+		for (PendingLoad load : pending)
+		{
+			if (load.view == view && matches(view, load.slot))
+			{
+				return load.slot;
+			}
+		}
+		return 0;
 	}
 
 	private boolean matches(int view, int slot)
@@ -114,5 +131,18 @@ class ActiveLoadout
 		Arrays.sort(actual);
 		Arrays.sort(expected);
 		return actual[3] != 0 && Arrays.equals(actual, expected);
+	}
+
+	private static class PendingLoad
+	{
+		private final int view;
+		private final int slot;
+		private int ticksLeft = PENDING_TICKS;
+
+		private PendingLoad(int view, int slot)
+		{
+			this.view = view;
+			this.slot = slot;
+		}
 	}
 }

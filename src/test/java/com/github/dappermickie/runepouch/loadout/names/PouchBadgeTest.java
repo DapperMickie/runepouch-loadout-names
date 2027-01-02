@@ -110,6 +110,7 @@ public class PouchBadgeTest
 		click(4, InterfaceID.Bankside.RUNEPOUCH_LOAD_J);
 		plugin.onGameTick(null);
 		assertEquals(0, active.slot(4));
+		ticks(ActiveLoadout.PENDING_TICKS);
 		when(client.getVarbitValue(RUNE_POUCH_TYPE_4)).thenReturn(2);
 		when(client.getVarbitValue(RUNE_POUCH_QUANTITY_4)).thenReturn(10);
 		plugin.onGameTick(null);
@@ -136,6 +137,119 @@ public class PouchBadgeTest
 		assertEquals(2, active.slot(3));
 		when(client.getVarbitValue(RUNE_POUCH_TYPE_1)).thenReturn(5);
 		plugin.onGameTick(null);
+		assertEquals(0, active.slot(3));
+	}
+
+	private void ticks(int count)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			plugin.onGameTick(null);
+		}
+	}
+
+	private void runes(int type)
+	{
+		when(client.getVarbitValue(RUNE_POUCH_TYPE_1)).thenReturn(type);
+	}
+
+	/** B holds 17 (also the starting contents), C holds 5 and D is a duplicate of B. */
+	private void loadedB()
+	{
+		when(client.getVarbitValue(RUNE_POUCH_LOADOUT_C_RUNE1)).thenReturn(5);
+		when(client.getVarbitValue(RUNE_POUCH_LOADOUT_D_RUNE1)).thenReturn(17);
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_B);
+		ticks(ActiveLoadout.PENDING_TICKS + 1);
+		assertEquals(2, active.slot(3));
+	}
+
+	@Test
+	public void lateAnswerStillShowsTheLoadedPreset()
+	{
+		loadedB();
+		for (int late = 0; late < ActiveLoadout.PENDING_TICKS; late++)
+		{
+			click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_C);
+			ticks(late);
+			assertEquals(2, active.slot(3));
+			runes(5);
+			ticks(1);
+			assertEquals(3, active.slot(3));
+			ticks(ActiveLoadout.PENDING_TICKS + 1);
+			assertEquals(3, active.slot(3));
+			runes(17);
+			click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_B);
+			ticks(ActiveLoadout.PENDING_TICKS + 1);
+			assertEquals(2, active.slot(3));
+		}
+	}
+
+	@Test
+	public void staleClickNeverChangesTheIcon()
+	{
+		loadedB();
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_C);
+		ticks(ActiveLoadout.PENDING_TICKS);
+		assertEquals(2, active.slot(3));
+		// The same runes put in by hand are not a load.
+		runes(5);
+		ticks(1);
+		assertEquals(0, active.slot(3));
+	}
+
+	@Test
+	public void secondLoadWhileOneIsPendingFollowsEachAnswer()
+	{
+		loadedB();
+		// The newest click already matches the old runes, before either load is answered.
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_C);
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_B);
+		ticks(1);
+		assertEquals(2, active.slot(3));
+		runes(5);
+		ticks(1);
+		assertEquals(3, active.slot(3));
+		runes(17);
+		ticks(1);
+		assertEquals(2, active.slot(3));
+	}
+
+	@Test
+	public void firstLoadCountsWhenTheSecondNeverSucceeds()
+	{
+		loadedB();
+		when(client.getVarbitValue(RUNE_POUCH_LOADOUT_J_RUNE1)).thenReturn(9);
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_C);
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_J);
+		ticks(1);
+		runes(5);
+		ticks(ActiveLoadout.PENDING_TICKS + 1);
+		assertEquals(3, active.slot(3));
+	}
+
+	@Test
+	public void presetWithTheSameRunesTakesOverAndStays()
+	{
+		loadedB();
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_D);
+		ticks(1);
+		assertEquals(4, active.slot(3));
+		ticks(ActiveLoadout.PENDING_TICKS + 1);
+		assertEquals(4, active.slot(3));
+	}
+
+	@Test
+	public void emptyingThePouchClearsTheIconForGood()
+	{
+		loadedB();
+		click(3, InterfaceID.Bankside.RUNEPOUCH_LOAD_B);
+		ticks(1);
+		when(client.getVarbitValue(RUNE_POUCH_QUANTITY_1)).thenReturn(0);
+		ticks(1);
+		assertEquals(0, active.slot(3));
+		ticks(ActiveLoadout.PENDING_TICKS);
+		when(client.getVarbitValue(RUNE_POUCH_QUANTITY_1)).thenReturn(20);
+		ticks(1);
 		assertEquals(0, active.slot(3));
 	}
 
