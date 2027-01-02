@@ -61,6 +61,28 @@ public interface RunepouchLoadoutNamesConfig extends Config
 			return false;
 	}
 
+	@ConfigItem(
+		position = 4,
+		keyName = "showPouchTooltip",
+		name = "Loadout on Pouch Hover",
+		description = "Hover a rune pouch in your inventory or bank to see the name and icons of the loadout you loaded",
+		section = sectionSettings
+	)
+	default boolean showPouchTooltip() {
+		return true;
+	}
+
+	@ConfigItem(
+		position = 5,
+		keyName = "showPouchIcon",
+		name = "Loadout Icon on Pouch",
+		description = "Draw the loadout's first icon (or its number) on the pouch. Only shown while RuneLite's Rune Pouch plugin is off or its display mode is set to mouse hover, because its runes need the same space.",
+		section = sectionSettings
+	)
+	default boolean showPouchIcon() {
+		return true;
+	}
+
 	@ConfigSection(
 		position = 1,
 		name = "Deprecated",
