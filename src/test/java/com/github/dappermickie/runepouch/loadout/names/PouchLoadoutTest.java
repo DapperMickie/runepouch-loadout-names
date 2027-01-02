@@ -347,6 +347,48 @@ public class PouchLoadoutTest
 		assertEquals(size(longName, 0).width, size(longName, 2).width);
 	}
 
+	@Test
+	public void nameAndIconsAreCentred()
+	{
+		// A name narrower than the icons, one wider than them, and the longest one allowed.
+		for (String name : new String[]{"Ice", "Blood barrage", "Zulrah mage switch with thralls and veng"})
+		{
+			for (int icons = 0; icons <= 2; icons++)
+			{
+				BufferedImage image = new BufferedImage(400, 80, BufferedImage.TYPE_INT_ARGB);
+				Graphics2D graphics = image.createGraphics();
+				LoadoutTooltip tooltip = new LoadoutTooltip(name, Collections.nCopies(icons, sprite(Color.RED)), Color.BLACK);
+				tooltip.setPreferredLocation(new java.awt.Point(30, 5));
+				tooltip.render(graphics);
+				graphics.dispose();
+				assertCentred(image, LoadoutTooltip.NAME_COLOR, tooltip.getBounds());
+				if (icons > 0)
+				{
+					assertCentred(image, Color.RED, tooltip.getBounds());
+				}
+			}
+		}
+	}
+
+	private static void assertCentred(BufferedImage image, Color color, Rectangle box)
+	{
+		int left = Integer.MAX_VALUE;
+		int right = -1;
+		for (int x = 0; x < image.getWidth(); x++)
+		{
+			for (int y = 0; y < image.getHeight(); y++)
+			{
+				if (image.getRGB(x, y) == color.getRGB())
+				{
+					left = Math.min(left, x);
+					right = x + 1;
+				}
+			}
+		}
+		// Rounding and the blank column beside a letter can shift it slightly.
+		assertEquals(box.getCenterX(), (left + right) / 2.0, 1.5);
+	}
+
 	private static Dimension size(String name, int icons)
 	{
 		Graphics2D graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();

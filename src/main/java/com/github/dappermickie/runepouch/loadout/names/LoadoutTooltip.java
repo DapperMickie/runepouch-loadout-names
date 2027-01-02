@@ -12,12 +12,10 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.components.BackgroundComponent;
 import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 
-/** A loadout's name and its icons at full size, stacked. */
+/** A loadout's name with its icons at full size underneath, both centred. */
 class LoadoutTooltip implements LayoutableRenderableEntity
 {
 	static final Color NAME_COLOR = new Color(0xFF981F);
-	/** False puts the icons above the name. */
-	private static final boolean NAME_ON_TOP = true;
 	private static final int PADDING = 4;
 	private static final int GAP = 4;
 
@@ -43,6 +41,7 @@ class LoadoutTooltip implements LayoutableRenderableEntity
 	{
 		graphics.setFont(FontManager.getRunescapeFont());
 		FontMetrics metrics = graphics.getFontMetrics();
+		int nameWidth = metrics.stringWidth(name);
 		int nameHeight = metrics.getHeight();
 		int iconsWidth = 0;
 		int iconsHeight = 0;
@@ -52,22 +51,20 @@ class LoadoutTooltip implements LayoutableRenderableEntity
 			iconsHeight = Math.max(iconsHeight, icon.getHeight());
 		}
 		int gap = icons.isEmpty() ? 0 : GAP;
-		bounds.setSize(Math.max(metrics.stringWidth(name), iconsWidth) + 2 * PADDING,
+		bounds.setSize(Math.max(nameWidth, iconsWidth) + 2 * PADDING,
 			nameHeight + gap + iconsHeight + 2 * PADDING);
 		new BackgroundComponent(background, bounds, true).render(graphics);
 
-		int left = bounds.x + PADDING;
 		int top = bounds.y + PADDING;
-		int nameTop = NAME_ON_TOP ? top : top + iconsHeight + gap;
-		int iconsTop = NAME_ON_TOP ? top + nameHeight + gap : top;
-
-		int baseline = nameTop + metrics.getAscent();
+		int nameX = bounds.x + (bounds.width - nameWidth) / 2;
+		int baseline = top + metrics.getAscent();
 		graphics.setColor(Color.BLACK);
-		graphics.drawString(name, left + 1, baseline + 1);
+		graphics.drawString(name, nameX + 1, baseline + 1);
 		graphics.setColor(NAME_COLOR);
-		graphics.drawString(name, left, baseline);
+		graphics.drawString(name, nameX, baseline);
 
-		int x = left;
+		int x = bounds.x + (bounds.width - iconsWidth) / 2;
+		int iconsTop = top + nameHeight + gap;
 		for (BufferedImage icon : icons)
 		{
 			graphics.drawImage(icon, x, iconsTop + (iconsHeight - icon.getHeight()) / 2, null);
