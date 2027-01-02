@@ -1,10 +1,14 @@
 package com.github.dappermickie.runepouch.loadout.names;
 
 import com.google.inject.Guice;
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Stroke;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,6 +27,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.tooltip.Tooltip;
 import net.runelite.client.ui.overlay.tooltip.TooltipManager;
@@ -32,6 +37,7 @@ import org.junit.Test;
 import static com.github.dappermickie.runepouch.loadout.names.RunepouchLoadoutNamesConfig.RUNEPOUCH_LOADOUT_CONFIG_GROUP;
 import static net.runelite.api.gameval.VarbitID.*;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.*;
 
@@ -345,6 +351,39 @@ public class PouchLoadoutTest
 		String longName = "Zulrah mage switch with thralls and veng";
 		assertEquals(none.height, size(longName, 0).height);
 		assertEquals(size(longName, 0).width, size(longName, 2).width);
+	}
+
+	@Test
+	public void renderingLeavesTheGraphicsUnchangedForTheNextTooltip()
+	{
+		BufferedImage broken = mock(BufferedImage.class);
+		when(broken.getWidth()).thenThrow(new IllegalStateException("broken icon"));
+		for (BufferedImage icon : new BufferedImage[]{sprite(Color.RED), broken})
+		{
+			Graphics2D graphics = new BufferedImage(200, 80, BufferedImage.TYPE_INT_ARGB).createGraphics();
+			// RuneLite's default tooltip font is smaller than the one our name uses.
+			graphics.setFont(FontManager.getRunescapeSmallFont());
+			graphics.setColor(Color.PINK);
+			graphics.setStroke(new BasicStroke(3));
+			graphics.clipRect(0, 0, 150, 70);
+			Font font = graphics.getFont();
+			Stroke stroke = graphics.getStroke();
+			LoadoutTooltip tooltip = new LoadoutTooltip("Ice", Collections.singletonList(icon), Color.BLACK);
+			if (icon == broken)
+			{
+				assertThrows(IllegalStateException.class, () -> tooltip.render(graphics));
+			}
+			else
+			{
+				tooltip.render(graphics);
+			}
+			assertEquals(font, graphics.getFont());
+			assertEquals(Color.PINK, graphics.getColor());
+			assertEquals(stroke, graphics.getStroke());
+			assertEquals(AlphaComposite.SrcOver, graphics.getComposite());
+			assertEquals(new Rectangle(0, 0, 150, 70), graphics.getClipBounds());
+			graphics.dispose();
+		}
 	}
 
 	@Test

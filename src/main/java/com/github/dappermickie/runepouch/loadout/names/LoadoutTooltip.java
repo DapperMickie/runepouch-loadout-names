@@ -37,7 +37,21 @@ class LoadoutTooltip implements LayoutableRenderableEntity
 	}
 
 	@Override
-	public Dimension render(Graphics2D graphics)
+	public Dimension render(Graphics2D shared)
+	{
+		// RuneLite draws its other tooltips with the same graphics, so draw on a copy to keep their font and colours.
+		Graphics2D graphics = (Graphics2D) shared.create();
+		try
+		{
+			return draw(graphics);
+		}
+		finally
+		{
+			graphics.dispose();
+		}
+	}
+
+	private Dimension draw(Graphics2D graphics)
 	{
 		graphics.setFont(FontManager.getRunescapeFont());
 		FontMetrics metrics = graphics.getFontMetrics();
