@@ -31,8 +31,6 @@ Add a second icon for multi-purpose loadouts
 
 After you click **Load**, hover the rune pouch in your inventory or bank to see the loadout's name and icons. If two loadouts contain the same runes, the one you clicked wins. The plugin forgets the loadout when the rune types change or a stack runs out. Turn this off with **Loadout on Pouch Hover**.
 
-**Loadout Icon on Pouch** also draws the loadout's first icon on the pouch itself, or its number if you didn't choose an icon. RuneLite's own Rune Pouch plugin needs the same space for its runes, so the icon only shows while that plugin is off or its display mode is set to mouse hover.
-
 
 ## Compact Layout
 

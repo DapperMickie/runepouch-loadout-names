@@ -12,13 +12,13 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.components.BackgroundComponent;
 import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 
-/** A loadout's icons at full size, next to its name and where it comes from. */
+/** A loadout's name and its icons at full size, stacked. */
 class LoadoutTooltip implements LayoutableRenderableEntity
 {
 	static final Color NAME_COLOR = new Color(0xFF981F);
-	private static final Color SOURCE_COLOR = new Color(0xC8C8C8);
-	static final String SOURCE = "Rune pouch loadout";
-	private static final int PADDING = 5;
+	/** False puts the icons above the name. */
+	private static final boolean NAME_ON_TOP = true;
+	private static final int PADDING = 4;
 	private static final int GAP = 4;
 
 	private final String name;
@@ -43,37 +43,37 @@ class LoadoutTooltip implements LayoutableRenderableEntity
 	{
 		graphics.setFont(FontManager.getRunescapeFont());
 		FontMetrics metrics = graphics.getFontMetrics();
-		int line = metrics.getHeight();
-		int height = 2 * line;
+		int nameHeight = metrics.getHeight();
 		int iconsWidth = 0;
+		int iconsHeight = 0;
 		for (BufferedImage icon : icons)
 		{
-			iconsWidth += icon.getWidth() + GAP;
-			height = Math.max(height, icon.getHeight());
+			iconsWidth += icon.getWidth() + (iconsWidth == 0 ? 0 : GAP);
+			iconsHeight = Math.max(iconsHeight, icon.getHeight());
 		}
-		int textWidth = Math.max(metrics.stringWidth(name), metrics.stringWidth(SOURCE));
-		bounds.setSize(iconsWidth + textWidth + 2 * PADDING, height + 2 * PADDING);
+		int gap = icons.isEmpty() ? 0 : GAP;
+		bounds.setSize(Math.max(metrics.stringWidth(name), iconsWidth) + 2 * PADDING,
+			nameHeight + gap + iconsHeight + 2 * PADDING);
 		new BackgroundComponent(background, bounds, true).render(graphics);
 
-		int x = bounds.x + PADDING;
+		int left = bounds.x + PADDING;
 		int top = bounds.y + PADDING;
+		int nameTop = NAME_ON_TOP ? top : top + iconsHeight + gap;
+		int iconsTop = NAME_ON_TOP ? top + nameHeight + gap : top;
+
+		int baseline = nameTop + metrics.getAscent();
+		graphics.setColor(Color.BLACK);
+		graphics.drawString(name, left + 1, baseline + 1);
+		graphics.setColor(NAME_COLOR);
+		graphics.drawString(name, left, baseline);
+
+		int x = left;
 		for (BufferedImage icon : icons)
 		{
-			graphics.drawImage(icon, x, top + (height - icon.getHeight()) / 2, null);
+			graphics.drawImage(icon, x, iconsTop + (iconsHeight - icon.getHeight()) / 2, null);
 			x += icon.getWidth() + GAP;
 		}
-		int y = top + (height - 2 * line) / 2 + metrics.getAscent();
-		drawText(graphics, name, x, y, NAME_COLOR);
-		drawText(graphics, SOURCE, x, y + line, SOURCE_COLOR);
 		return bounds.getSize();
-	}
-
-	private static void drawText(Graphics2D graphics, String text, int x, int y, Color color)
-	{
-		graphics.setColor(Color.BLACK);
-		graphics.drawString(text, x + 1, y + 1);
-		graphics.setColor(color);
-		graphics.drawString(text, x, y);
 	}
 
 	@Override

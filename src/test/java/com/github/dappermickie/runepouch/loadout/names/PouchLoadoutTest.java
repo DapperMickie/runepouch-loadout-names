@@ -2,12 +2,13 @@ package com.github.dappermickie.runepouch.loadout.names;
 
 import com.google.inject.Guice;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
@@ -22,8 +23,6 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.game.chatbox.ChatboxPanelManager;
-import net.runelite.client.plugins.PluginManager;
-import net.runelite.client.plugins.runepouch.RunepouchPlugin;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.tooltip.Tooltip;
 import net.runelite.client.ui.overlay.tooltip.TooltipManager;
@@ -45,7 +44,6 @@ public class PouchLoadoutTest
 	private final RunepouchLoadoutNamesConfig settings = mock(RunepouchLoadoutNamesConfig.class, CALLS_REAL_METHODS);
 	private final RunepouchLoadoutNamesPlugin plugin = new RunepouchLoadoutNamesPlugin();
 	private final Map<String, Integer> saved = new HashMap<>();
-	private final PluginManager plugins = mock(PluginManager.class);
 	private final TooltipManager tooltips = new TooltipManager();
 	private static final Rectangle SLOT = new Rectangle(6, 7, 36, 32);
 	private Point mouse = new Point(0, 0);
@@ -63,7 +61,6 @@ public class PouchLoadoutTest
 			b.bind(ClientThread.class).toInstance(mock(ClientThread.class));
 			b.bind(ChatboxPanelManager.class).toInstance(mock(ChatboxPanelManager.class));
 			b.bind(RunepouchLoadoutNamesConfig.class).toInstance(settings);
-			b.bind(PluginManager.class).toInstance(plugins);
 			b.bind(TooltipManager.class).toInstance(tooltips);
 			b.bind(RuneLiteConfig.class).toInstance(mock(RuneLiteConfig.class, CALLS_REAL_METHODS));
 			b.bind(RunepouchLoadoutNamesPlugin.class).toInstance(plugin);
@@ -336,48 +333,36 @@ public class PouchLoadoutTest
 	}
 
 	@Test
-	public void iconStaysInsideTheSlot()
+	public void nameAndIconsAreStackedWithoutAGapWhenThereAreNoIcons()
 	{
-		loaded(3, "Ice", 101, 102);
-		BufferedImage image = render(ItemID.BH_RUNE_POUCH_TROUVER);
-		assertEquals(22 * 22, count(image, Color.RED));
-		assertEquals(0, count(image, Color.BLUE));
-		saved.remove("runepouch.loadout.3.2.icon");
-		saved.remove("runepouch.loadout.3.2.icon_1");
-		BufferedImage number = render(ItemID.BH_RUNE_POUCH);
-		assertTrue(count(number, LoadoutTooltip.NAME_COLOR) > 0);
-		for (BufferedImage drawn : new BufferedImage[]{image, number})
-		{
-			for (int y = 0; y < drawn.getHeight(); y++)
-			{
-				for (int x = 0; x < drawn.getWidth(); x++)
-				{
-					if (!SLOT.contains(x, y))
-					{
-						assertEquals(0, drawn.getRGB(x, y));
-					}
-				}
-			}
-		}
+		Dimension none = size("Ice", 0);
+		Dimension one = size("Ice", 1);
+		Dimension two = size("Ice", 2);
+		assertTrue(one.height >= none.height + 24);
+		assertEquals(one.height, two.height);
+		assertTrue(two.width >= 2 * 24);
+		// A long name makes the hover wider, not higher, and icons do not add to its width.
+		String longName = "Zulrah mage switch with thralls and veng";
+		assertEquals(none.height, size(longName, 0).height);
+		assertEquals(size(longName, 0).width, size(longName, 2).width);
+	}
+
+	private static Dimension size(String name, int icons)
+	{
+		Graphics2D graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+		Dimension size = new LoadoutTooltip(name, Collections.nCopies(icons, sprite(Color.RED)), Color.BLACK).render(graphics);
+		graphics.dispose();
+		return size;
 	}
 
 	@Test
-	public void iconGivesWayToTheBuiltInRunes()
+	public void nothingIsDrawnOnThePouchItself()
 	{
-		loaded(3, "Ice", 101, null);
-		RunepouchPlugin builtIn = mock(RunepouchPlugin.class);
-		when(plugins.getPlugins()).thenReturn(List.of(builtIn));
-		assertTrue(count(render(ItemID.BH_RUNE_POUCH), Color.RED) > 0);
-		when(plugins.isPluginActive(builtIn)).thenReturn(true);
-		for (String mode : new String[]{null, "BOTH", "INVENTORY"})
-		{
-			when(config.getConfiguration("runepouch", "runePouchOverlayMode")).thenReturn(mode);
-			assertEquals(0, count(render(ItemID.BH_RUNE_POUCH), Color.RED));
-		}
-		when(config.getConfiguration("runepouch", "runePouchOverlayMode")).thenReturn("MOUSE_HOVER");
-		assertTrue(count(render(ItemID.BH_RUNE_POUCH), Color.RED) > 0);
-		when(settings.showPouchIcon()).thenReturn(false);
-		assertEquals(0, count(render(ItemID.BH_RUNE_POUCH), Color.RED));
+		loaded(3, "Ice", 101, 102);
+		mouse = new Point(20, 20);
+		BufferedImage image = render(ItemID.BH_RUNE_POUCH);
+		assertEquals(1, tooltips.getTooltips().size());
+		assertTrue(Arrays.stream(image.getRGB(0, 0, 60, 60, null, 0, 60)).allMatch(pixel -> pixel == 0));
 	}
 
 	@Test
