@@ -27,6 +27,10 @@ Add a second icon for multi-purpose loadouts
 
 ![Rune Pouch loadouts layered icons](./docs/layered_icons.png)
 
+## See which loadout is in your pouch
+
+After you click **Load**, hover the rune pouch in your inventory or bank to see the loadout's name and icons. If two loadouts contain the same runes, the one you clicked wins. The plugin forgets the loadout when the rune types change or a stack runs out. Turn this off with **Loadout on Pouch Hover**.
+
 
 ## Compact Layout
 

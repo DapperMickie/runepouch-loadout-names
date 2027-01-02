@@ -61,6 +61,17 @@ public interface RunepouchLoadoutNamesConfig extends Config
 			return false;
 	}
 
+	@ConfigItem(
+		position = 4,
+		keyName = "showPouchTooltip",
+		name = "Loadout on Pouch Hover",
+		description = "Hover a rune pouch in your inventory or bank to see the name and icons of the loadout you loaded",
+		section = sectionSettings
+	)
+	default boolean showPouchTooltip() {
+		return true;
+	}
+
 	@ConfigSection(
 		position = 1,
 		name = "Deprecated",
