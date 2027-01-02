@@ -61,6 +61,17 @@ public interface RunepouchLoadoutNamesConfig extends Config
 			return false;
 	}
 
+	@ConfigItem(
+		position = 4,
+		keyName = "showPouchBadge",
+		name = "Show Loadout Icon on Pouch",
+		description = "Show the loaded preset's custom icons in the inventory and bank",
+		section = sectionSettings
+	)
+	default boolean showPouchBadge() {
+		return true;
+	}
+
 	@ConfigSection(
 		position = 1,
 		name = "Deprecated",
