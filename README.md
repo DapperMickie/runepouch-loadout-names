@@ -27,6 +27,8 @@ Add a second icon for multi-purpose loadouts
 
 ![Rune Pouch loadouts layered icons](./docs/layered_icons.png)
 
+After you click **Load**, the pouch in your inventory or bank shows the chosen loadout's custom icons once the rune types match. If two presets contain the same runes, the one you clicked wins. The badge disappears when the rune types change or a stack runs out. Turn off **Show Loadout Icon on Pouch** to hide it.
+
 
 ## Compact Layout
 

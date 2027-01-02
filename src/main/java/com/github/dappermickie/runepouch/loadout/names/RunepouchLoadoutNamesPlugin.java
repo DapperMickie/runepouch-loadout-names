@@ -10,17 +10,22 @@ import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.FontID;
+import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.ScriptEvent;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.PostClientTick;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.widgets.JavaScriptCallback;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.gameval.InterfaceID;
@@ -50,6 +55,9 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 	@Inject private ConfigManager configManager;
 	@Inject private ChatboxPanelManager chatboxPanelManager;
 	@Inject private RunepouchLoadoutCompactManager compactManager;
+	@Inject private OverlayManager overlayManager;
+	@Inject private PouchBadgeOverlay pouchBadge;
+	@Inject private ActiveLoadout activeLoadout;
 
 	// Package-visible so RunepouchLoadoutCompactManager shares the same "unset" sentinel.
 	static final int DEFAULT_LOADOUT_ICON = SpriteID.AccManIcons._6;
@@ -86,12 +94,13 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 
 	private int lastRunepouchVarbitValue = 0;
 
-	// Gates onPostClientTick/onGameTick so they only run while compact mode is on and the panel is open.
+	// Gate compact layout updates while the panel is closed.
 	private boolean runepouchPanelOpen;
 
 	@Override
 	protected void startUp() throws Exception
 	{
+		overlayManager.add(pouchBadge);
 		compactManager.setRenameRequestHandler(slotIndex -> renameLoadout(slotIndex + 1));
 		compactManager.setIconChangeRequestHandler((slotIndex, layer) -> changeLoadoutIcon(slotIndex + 1, layer));
 
@@ -107,6 +116,8 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 	@Override
 	protected void shutDown() throws Exception
 	{
+		overlayManager.remove(pouchBadge);
+		activeLoadout.reset();
 		runepouchPanelOpen = false;
 		clientThread.invokeLater(() -> {
 			resetRunepouchWidget();
@@ -125,10 +136,44 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 		compactManager.suppressVanillaInterference();
 	}
 
+	@Subscribe(priority = -1)
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		if (event.isConsumed() || event.getMenuAction() != MenuAction.CC_OP || event.getId() != 1)
+		{
+			return;
+		}
+		int index = LOAD_INTERFACE_IDS.indexOf(event.getParam1());
+		if (index >= 0)
+		{
+			int view = client.getVarbitValue(VarbitID.BANK_VIEWCONTAINER);
+			if (view == 3 || view == 4)
+			{
+				activeLoadout.load(view, index + 1);
+			}
+		}
+	}
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		activeLoadout.reset();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			activeLoadout.reset();
+		}
+	}
+
 	// Picks up rune edits made through vanilla's own rune picker.
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		activeLoadout.tick();
 		if (!runepouchPanelOpen || !config.enableCompactLayout())
 		{
 			return;
@@ -288,21 +333,20 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 
 	private int getLoadoutIcon(int id, int layer)
 	{
+		return getLoadoutIcon(lastRunepouchVarbitValue, id, layer);
+	}
+
+	int getLoadoutIcon(int view, int id, int layer)
+	{
 		if (!config.enableRunePouchIcons())
 		{
 			return DEFAULT_LOADOUT_ICON;
 		}
 
 		var iconStr = layer == 0 ? ".icon" : ".icon_" + layer;
-		String loadoutIcon = configManager.getRSProfileConfiguration(RunepouchLoadoutNamesConfig.RUNEPOUCH_LOADOUT_CONFIG_GROUP, "runepouch.loadout." + lastRunepouchVarbitValue + "." + id + iconStr);
-
-		if (loadoutIcon == null || loadoutIcon.isEmpty())
-		{
-			loadoutIcon = String.valueOf(DEFAULT_LOADOUT_ICON);
-			configManager.setRSProfileConfiguration(RunepouchLoadoutNamesConfig.RUNEPOUCH_LOADOUT_CONFIG_GROUP, "runepouch.loadout." + lastRunepouchVarbitValue + "." + id + iconStr, loadoutIcon);
-		}
-
-		return Integer.parseInt(loadoutIcon);
+		Integer icon = configManager.getRSProfileConfiguration(RunepouchLoadoutNamesConfig.RUNEPOUCH_LOADOUT_CONFIG_GROUP,
+			"runepouch.loadout." + view + "." + id + iconStr, Integer.class);
+		return icon == null ? DEFAULT_LOADOUT_ICON : icon;
 	}
 
 	private void setLoadoutIcon(int id, int icon, int layer)
@@ -371,6 +415,7 @@ public class RunepouchLoadoutNamesPlugin extends Plugin
 	public void onConfigChanged(ConfigChanged event)
 	{
 		if (!event.getGroup().equals(RunepouchLoadoutNamesConfig.RUNEPOUCH_LOADOUT_CONFIG_GROUP)) return;
+		if (event.getKey().startsWith(ActiveLoadout.KEY)) return;
 
 		if (event.getKey().equals("hideRunePouchNames")) {
 			var disableLoadoutNames = event.getNewValue().equals("true") ? 1 : 0;
